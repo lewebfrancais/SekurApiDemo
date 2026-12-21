@@ -2,6 +2,7 @@
 import CustomerSiteForm from '../components/CustomerSiteForm.vue'
 import ServiceForm from '../components/ServiceForm.vue'
 import ShiftServiceForm from '../components/ShiftServiceForm.vue'
+import UnavailabilityForm from '../components/UnavailabilityForm.vue'
 import PlanningManager from '../components/PlanningManager.vue'
 import { ref } from 'vue'
 import { keyLevel, writesEnabled } from '../composables/useDemo.js'
@@ -30,6 +31,7 @@ const tab = ref('creation')
       <q-tabs v-model="tab" align="left" dense active-color="primary" indicator-color="primary">
         <q-tab name="creation" label="Création" />
         <q-tab name="planning" label="Planning" />
+        <q-tab name="unavailabilities" label="Indisponibilités" />
       </q-tabs>
       <q-tab-panels v-model="tab" animated keep-alive>
         <q-tab-panel name="creation" class="q-gutter-y-md">
@@ -39,6 +41,9 @@ const tab = ref('creation')
         </q-tab-panel>
         <q-tab-panel name="planning">
           <PlanningManager />
+        </q-tab-panel>
+        <q-tab-panel name="unavailabilities">
+          <UnavailabilityForm />
         </q-tab-panel>
       </q-tab-panels>
     </div>

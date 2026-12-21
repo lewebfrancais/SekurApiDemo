@@ -139,10 +139,18 @@ async function submitDialog() {
 }
 
 // Le README promet un avertissement avant toute écriture sur un élément qui n'est pas « Démo - ».
-const realWarning = (row) => [realItemWarning(entityLabel(row))].filter(Boolean)
+const realWarning = (row) =>
+  [realItemWarning(props.resource.warnLabel?.(row) ?? entityLabel(row))].filter(Boolean)
 
 async function askDelete(row) {
   const { resource, parentId } = props
+  if (resource.canDeleteRow && !resource.canDeleteRow(row)) {
+    $q.notify({
+      type: 'negative',
+      message: 'Suppression refusée : seuls les éléments « Démo - » peuvent être supprimés.',
+    })
+    return
+  }
   const lines = [
     ...realWarning(row),
     `DELETE ${itemPath(resource, parentId, row)} : cela exige la clé suppression.`,
@@ -275,7 +283,9 @@ watch(
               ><q-tooltip>Modifier cet élément (PATCH).</q-tooltip></q-btn
             >
             <q-btn
-              v-if="resource.canDelete"
+              v-if="
+                resource.canDelete && (!resource.canDeleteRow || resource.canDeleteRow(cell.row))
+              "
               flat
               dense
               color="negative"

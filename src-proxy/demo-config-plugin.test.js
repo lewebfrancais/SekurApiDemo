@@ -71,6 +71,19 @@ describe('GET /demo/config', () => {
     })
     expect(JSON.parse(text).payloadTooLargeDocumented).toBe(false)
   })
+
+  it('expose la version de l’API lue dans la spec, ou null si la spec est injoignable', async () => {
+    const versioned = { ...spec({}), info: { version: '1.5.0' } }
+    expect(JSON.parse(await getConfig(async () => Response.json(versioned))).apiVersion).toBe(
+      '1.5.0',
+    )
+    const down = JSON.parse(
+      await getConfig(async () => {
+        throw new Error('réseau')
+      }),
+    )
+    expect(down.apiVersion).toBeNull()
+  })
 })
 
 describe('GET /demo/spec', () => {

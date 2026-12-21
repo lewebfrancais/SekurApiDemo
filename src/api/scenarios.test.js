@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  BURST_CONCURRENCY,
-  MAX_BURST,
   OVERSIZED_BODY_CHARS,
   businessRule,
   forbidden,
@@ -51,49 +49,88 @@ describe('scénarios pédagogiques', () => {
     expect(out.note).toMatch(/scénario annulé/)
   })
 
-  // Simule une fenêtre glissante : X-RateLimit-Remaining décroît, 429 au-delà de `limit` requêtes.
-  const limitedApi = (limit) => {
-    let used = 0
-    return {
+  // Faux api : la sonde annonce `remaining` ; le 429 tombe à la requête suivante qui dépasse
+  // ce reste (sauf never429). `limit` et `remaining` à undefined : en-têtes absents.
+  const fakeApi = ({ limit, remaining, never429 = false }) => {
+    let calls = 0
+    const api = {
+      get calls() {
+        return calls
+      },
       get: vi.fn(async () => {
-        used += 1
-        const headers = { 'x-ratelimit-remaining': String(Math.max(limit - used, 0)) }
-        return { response: { status: used > limit ? 429 : 200, headers }, request: {} }
+        calls += 1
+        const headers =
+          limit === undefined
+            ? {}
+            : {
+                'x-ratelimit-limit': String(limit),
+                'x-ratelimit-remaining': String(Math.max(remaining - (calls - 1), 0)),
+              }
+        const status = !never429 && calls > remaining + 1 ? 429 : 200
+        return { response: { status, headers }, request: {} }
       }),
     }
+    return api
   }
 
-  it('429 : lit Remaining puis envoie Remaining + 1 requêtes, et s’arrête au premier 429', async () => {
-    const api = limitedApi(120)
-    const out = await rateLimit(api)
-    expect(out.exchange.response.status).toBe(429)
-    expect(out.note).toMatch(/Limite atteinte après 121/)
-    expect(api.get).toHaveBeenCalledTimes(121)
+  it('429 : borné par X-RateLimit-Limit + 1 et arrêté au premier 429', async () => {
+    const api = fakeApi({ limit: 9, remaining: 5 })
+    const { note, exchange } = await rateLimit(api, { concurrency: 2 })
+    expect(exchange.response.status).toBe(429)
+    expect(note).toMatch(/Limite atteinte après \d+ requêtes/)
+    expect(api.calls).toBe(1 + 5 + 1)
+  })
+
+  it('429 : en-têtes absents, scénario annulé sans rafale', async () => {
+    const api = fakeApi({ limit: undefined, remaining: undefined })
+    const { note } = await rateLimit(api)
+    expect(note).toMatch(/en-têtes X-RateLimit/i)
+    expect(api.calls).toBe(1)
+  })
+
+  it('429 : en-têtes non numériques, scénario annulé sans rafale', async () => {
+    const api = {
+      get: vi.fn(async () => ({
+        response: {
+          status: 200,
+          headers: { 'x-ratelimit-limit': 'abc', 'x-ratelimit-remaining': '' },
+        },
+        request: {},
+      })),
+    }
+    const { note } = await rateLimit(api)
+    expect(note).toMatch(/en-têtes X-RateLimit/i)
+    expect(api.get).toHaveBeenCalledTimes(1)
+  })
+
+  it('429 : borne = limit + 1 même si remaining est plus grand', async () => {
+    const api = fakeApi({ limit: 3, remaining: 50, never429: true })
+    const { note } = await rateLimit(api, { concurrency: 1 })
+    expect(api.calls).toBeLessThanOrEqual(1 + 3 + 1)
+    expect(note).toMatch(/Limite non atteinte/)
   })
 
   it('429 : utilise toujours la clé lecture, jamais la clé écriture', async () => {
-    const api = limitedApi(20)
+    const api = fakeApi({ limit: 20, remaining: 5 })
     await rateLimit(api)
     for (const call of api.get.mock.calls) expect(call[2]).toEqual({ keyLevel: 'read' })
   })
 
   it('429 : ne teste que le quota de lecture, sans aucune écriture', async () => {
-    const api = { ...limitedApi(20), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }
+    const api = {
+      ...fakeApi({ limit: 20, remaining: 5 }),
+      post: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    }
     await rateLimit(api)
     for (const method of ['post', 'patch', 'delete']) expect(api[method]).not.toHaveBeenCalled()
   })
 
-  it('429 : plafonne à 150 requêtes et signale « limite non atteinte »', async () => {
-    const api = limitedApi(1000)
-    const out = await rateLimit(api)
-    expect(api.get).toHaveBeenCalledTimes(MAX_BURST + 1)
-    expect(out.note).toMatch(/Limite non atteinte après 151/)
-  })
-
   it('429 : rend la main tout de suite si la première requête est déjà limitée', async () => {
-    const api = limitedApi(0)
+    const api = fakeApi({ limit: 5, remaining: -1 })
     const out = await rateLimit(api)
-    expect(api.get).toHaveBeenCalledTimes(1)
+    expect(api.calls).toBe(1)
     expect(out.note).toMatch(/déjà atteinte/)
   })
 
@@ -134,19 +171,5 @@ describe('scénarios pédagogiques', () => {
       startAt: '2030-01-10T08:00:00',
     })
     expect(out.previous).not.toBe(out.exchange)
-  })
-
-  it('429 : sans X-RateLimit-Remaining, envoie jusqu’au plafond et s’arrête au premier 429', async () => {
-    let used = 0
-    const api = {
-      get: vi.fn(async () => ({
-        response: { status: ++used > 30 ? 429 : 200, headers: {} },
-        request: {},
-      })),
-    }
-    const out = await rateLimit(api)
-    expect(out.exchange.response.status).toBe(429)
-    expect(api.get.mock.calls.length).toBeGreaterThan(30)
-    expect(api.get.mock.calls.length).toBeLessThanOrEqual(31 + BURST_CONCURRENCY)
   })
 })

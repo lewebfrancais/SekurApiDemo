@@ -1,6 +1,7 @@
 // État partagé : clé choisie, configuration du serveur, agence, historique des échanges et listes.
 import { computed, reactive, ref, watch } from 'vue'
 import { createClient } from '../api/client.js'
+import { enumLabels } from '../api/labels.js'
 
 const STORAGE_KEY = 'sekur-demo-key-level'
 
@@ -39,6 +40,23 @@ export async function loadConfig() {
   } catch {
     config.value = null
   }
+}
+
+// Spec OpenAPI en direct (null si le proxy ou l'API est injoignable) et libellés des valeurs codées.
+export const spec = ref(null)
+export const labels = computed(() => enumLabels(spec.value))
+let specLoading = null
+// Un seul fetch : tout appel suivant, en cours ou terminé, rend la même promesse.
+export function loadSpec() {
+  specLoading ??= (async () => {
+    try {
+      const res = await fetch('/demo/spec')
+      spec.value = res.ok ? await res.json() : null
+    } catch {
+      spec.value = null
+    }
+  })()
+  return specLoading
 }
 
 // Lecture seule tant que le serveur de dev ne dit pas le contraire.
@@ -83,6 +101,11 @@ export function rememberService(id) {
   lastServiceId.value = id
 }
 export const createdIds = reactive({})
+// Une liste d'ids déjà rangée (indisponibilités) reçoit l'id en plus ; sinon l'id remplace la valeur.
+export function rememberCreatedId(segment, id) {
+  const known = createdIds[segment]
+  createdIds[segment] = Array.isArray(known) ? [...known, id] : id
+}
 
 export function personName(person) {
   return [person?.firstName, person?.lastName].filter(Boolean).join(' ')

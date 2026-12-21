@@ -1,4 +1,5 @@
 // Ressources du catalogue par niveau (agence, client, site) : chemins, colonnes et champs.
+import { isDemoName } from './risks.js'
 
 export const LEVELS = [
   { key: 'agency', label: 'Agence', parent: null },
@@ -176,6 +177,54 @@ export const RESOURCES = [
     note: 'Supprimer retire les réglages propres du client : il retombe sur ceux de l’agence.',
   },
   {
+    key: 'customer-contacts',
+    level: 'customer',
+    label: 'Contacts du client',
+    kind: 'collection',
+    path: (id) => `/customers/${id}/contacts`,
+    idKey: 'id',
+    canDelete: true,
+    // Le nom de famille est renvoyé en majuscules : isDemoName ignore la casse.
+    canDeleteRow: (row) => isDemoName(row.lastname),
+    // Libellé testé pour l'avertissement « élément réel » (le prénom ferait rater le préfixe).
+    warnLabel: (row) => row.lastname,
+    note: 'Supprimer un contact peut couper son accès au portail client et lui envoyer un e-mail : la démo ne le propose que pour les contacts « Démo - ».',
+    columns: [
+      col('id', 'ID'),
+      col('lastname', 'Nom'),
+      col('firstname', 'Prénom'),
+      col('email', 'E-mail'),
+      col('phones', 'Téléphones', (row) => (row.phones ?? []).join(', ')),
+      col('position', 'Fonction'),
+      col('sites', 'Sites (IDs)', (row) => (row.sites ?? []).join(', ')),
+    ],
+    fields: [
+      { name: 'lastname', label: 'Nom (obligatoire)', type: 'text', required: true },
+      { name: 'firstname', label: 'Prénom', type: 'text' },
+      { name: 'email', label: 'E-mail (obligatoire)', type: 'text', required: true },
+      { name: 'position', label: 'Fonction', type: 'text' },
+      {
+        name: 'phones',
+        label: 'Téléphones (JSON)',
+        type: 'json',
+        help: 'Liste de chaînes, 20 au plus. En modification, la liste remplace l’existante.',
+      },
+      {
+        name: 'sites',
+        label: 'Sites accessibles (JSON)',
+        type: 'json',
+        help: 'Liste d’identifiants de sites de ce client. En modification, la liste remplace l’existante.',
+      },
+    ],
+    sample: {
+      lastname: 'Démo - Martin',
+      firstname: 'Alex',
+      email: 'contact@example.test',
+      phones: ['0100000000'],
+      position: 'Responsable sécurité',
+    },
+  },
+  {
     key: 'site-specialties',
     level: 'site',
     label: 'Spécialités du site',
@@ -254,7 +303,8 @@ export function fieldValue(field, row) {
 export function initialValues(resource, row = null) {
   const values = {}
   for (const field of resource.fields) {
-    values[field.name] = row ? fieldValue(field, row) : (resource.sample?.[field.name] ?? '')
+    // Même mise en forme que la modification : une liste d'exemple s'affiche en JSON, rééditable.
+    values[field.name] = fieldValue(field, row ?? resource.sample ?? {})
   }
   return values
 }

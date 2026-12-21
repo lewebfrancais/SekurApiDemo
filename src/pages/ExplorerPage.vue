@@ -22,10 +22,13 @@ import {
 import {
   api,
   createdIds,
+  rememberCreatedId,
   keyLevel,
   lastServiceId,
+  loadSpec,
   lookups,
   quietApi,
+  spec,
   writesEnabled,
 } from '../composables/useDemo.js'
 
@@ -48,13 +51,9 @@ const filtered = computed(() => {
 })
 
 onMounted(async () => {
-  try {
-    const res = await fetch('/demo/spec')
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    operations.value = listOperations(await res.json())
-  } catch (error) {
-    loadError.value = `Spec OpenAPI indisponible : ${error.message}`
-  }
+  await loadSpec()
+  if (spec.value) operations.value = listOperations(spec.value)
+  else loadError.value = 'Spec OpenAPI indisponible : le proxy ou l’API ne répond pas.'
 })
 
 const batchSize = ref(BATCH_DEFAULT)
@@ -70,7 +69,8 @@ function defaultTarget(operation) {
   if (segment === 'customers') return lastDemo(lookups.value.customers)
   if (segment === 'sites') return lastDemo(lookups.value.sites)
   if (segment === 'services') return createdIds.services ?? lastServiceId.value
-  return createdIds[segment]
+  // Les indisponibilités créées sont une liste : on vise la dernière.
+  return [createdIds[segment]].flat().at(-1)
 }
 
 function select(operation) {
@@ -111,7 +111,7 @@ async function send(request = snapshotRequest()) {
   const created = exchange.value.response
   if (operation.method === 'POST' && created?.status === 201 && created.body?.id) {
     const segment = operation.path.replace('/external/v1', '').split('/')[1]
-    createdIds[segment] = created.body.id
+    rememberCreatedId(segment, created.body.id)
   }
   loading.value = false
 }
