@@ -22,7 +22,7 @@ describe('catalogue : ressources par niveau', () => {
       'discounts',
       'pricing',
     ])
-    expect(resourcesOf('customer')).toHaveLength(3)
+    expect(resourcesOf('customer')).toHaveLength(4)
     expect(resourcesOf('site')).toHaveLength(2)
   })
 
@@ -149,5 +149,68 @@ describe('valeurs initiales et réglages', () => {
       specialtyIds: [],
     })
     expect(buildBody(byKey('articles'), { specialtyIds: [] }, 'create')).toEqual({})
+  })
+})
+
+describe('contacts du client', () => {
+  const contacts = byKey('customer-contacts')
+
+  it('lit et écrit sous le client, avec une clé suppression pour la suppression', () => {
+    expect(contacts.level).toBe('customer')
+    expect(contacts.canDelete).toBe(true)
+    expect(listPath(contacts, 5)).toBe('/customers/5/contacts')
+    expect(itemPath(contacts, 5, { id: 17 })).toBe('/customers/5/contacts/17')
+    expect(contacts.listQuery).toBeUndefined()
+  })
+
+  it('exige le nom et l’e-mail, et préremplit un contact « Démo - »', () => {
+    expect(
+      contacts.fields
+        .filter((f) => f.required)
+        .map((f) => f.name)
+        .sort(),
+    ).toEqual(['email', 'lastname'])
+    const values = initialValues(contacts)
+    expect(values.lastname).toMatch(/^Démo - /)
+    expect(JSON.parse(values.phones)).toEqual(['0100000000'])
+    expect(values.email).toMatch(/@example\.test$/)
+  })
+
+  it('n’envoie que les champs de l’API, listes en JSON', () => {
+    const body = buildBody(
+      contacts,
+      {
+        lastname: 'Démo - Martin',
+        email: 'a@example.test',
+        phones: '["0100000000"]',
+        sites: '[3]',
+      },
+      'create',
+    )
+    expect(body).toEqual({
+      lastname: 'Démo - Martin',
+      email: 'a@example.test',
+      phones: ['0100000000'],
+      sites: [3],
+    })
+  })
+
+  it('ne propose la suppression que pour un nom « Démo - », même renvoyé en majuscules', () => {
+    expect(contacts.canDeleteRow({ lastname: 'Démo - Martin' })).toBe(true)
+    expect(contacts.canDeleteRow({ firstname: 'Alex', lastname: 'DÉMO - MARTIN' })).toBe(true)
+    expect(contacts.canDeleteRow({ lastname: 'Durand' })).toBe(false)
+    expect(contacts.canDeleteRow({ firstname: 'Démo', lastname: 'DURAND' })).toBe(false)
+    expect(contacts.canDeleteRow({})).toBe(false)
+  })
+
+  it('affiche les listes en colonnes sans « undefined »', () => {
+    const cell = (name, row) => {
+      const c = contacts.columns.find((x) => x.name === name)
+      return typeof c.field === 'function' ? c.field(row) : row[c.field]
+    }
+    expect(cell('phones', { phones: ['01', '02'] })).toBe('01, 02')
+    expect(cell('sites', { sites: [3, 8] })).toBe('3, 8')
+    expect(cell('phones', {})).toBe('')
+    expect(cell('sites', {})).toBe('')
   })
 })

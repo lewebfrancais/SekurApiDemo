@@ -9,6 +9,8 @@ const props = defineProps({
   query: { type: Object, default: () => ({}) },
   // Faux tant que les paramètres obligatoires (ex. plage de dates) ne sont pas valides.
   ready: { type: Boolean, default: true },
+  // Prop plutôt qu'événement : Quasar ne rend les lignes cliquables que si l'écouteur est défini.
+  onRowClick: { type: Function, default: undefined },
 })
 
 const rows = ref([])
@@ -21,6 +23,7 @@ async function fetchPage(page = pagination.value.page, limit = pagination.value.
   const seq = ++fetchSeq
   if (!props.ready) {
     rows.value = []
+    exchange.value = null
     loading.value = false
     return
   }
@@ -71,6 +74,7 @@ defineExpose({ refresh: () => fetchPage(1) })
       rows-per-page-label="Lignes par page"
       no-data-label="Aucune donnée"
       @request="onRequest"
+      :on-row-click="onRowClick && ((_evt, row) => onRowClick(row))"
     />
     <q-expansion-item dense icon="swap_horiz" label="Voir la requête et la réponse brute">
       <ExchangePanel :exchange="exchange" />

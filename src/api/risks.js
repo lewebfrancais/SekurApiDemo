@@ -7,7 +7,8 @@ export const BATCH_CONFIRM_ABOVE = 50
 export const BATCH_MAX = 800
 
 // Les éléments créés par la démo commencent par « Démo ».
-const DEMO_NAME = /^Démo\b/
+// Insensible à la casse : l'API renvoie le nom de famille d'un contact en majuscules.
+const DEMO_NAME = /^Démo\b/i
 export const isDemoName = (name) => DEMO_NAME.test(String(name ?? '').trim())
 
 export const stripHtml = (html) =>
@@ -22,7 +23,10 @@ export function targetOf(operation) {
 
 export function entityLabel(body) {
   if (!body || typeof body !== 'object') return ''
-  const person = [body.firstName, body.lastName].filter(Boolean).join(' ')
+  // Les contacts d'un client portent `firstname`/`lastname` (en minuscules) ; le reste, camelCase.
+  const person = [body.firstName ?? body.firstname, body.lastName ?? body.lastname]
+    .filter(Boolean)
+    .join(' ')
   return stripHtml(body.name ?? body.title ?? body.designation ?? person)
 }
 

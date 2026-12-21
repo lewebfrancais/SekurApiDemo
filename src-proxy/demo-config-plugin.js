@@ -87,13 +87,15 @@ export function demoConfigPlugin(env, { fetchImpl = (...args) => fetch(...args) 
         return refusal ? sendJson(res, refusal.status, refusal.body) : next()
       })
       server.middlewares.use('/demo/config', async (req, res) => {
+        const spec = await loadSpec() // jamais de rejet : null si l'API est injoignable
         sendJson(res, 200, {
           apiHost: new URL(apiUrl).host,
           appUrl,
           keys: keyStatus(keys),
           writes: allowWrites,
           stress: allowStress,
-          payloadTooLargeDocumented: isPayloadTooLargeDocumented(await loadSpec()),
+          payloadTooLargeDocumented: isPayloadTooLargeDocumented(spec),
+          apiVersion: spec?.info?.version ?? null,
         })
       })
       // Relayée par le serveur de dev : le navigateur n'appelle jamais l'API directement (CORS).

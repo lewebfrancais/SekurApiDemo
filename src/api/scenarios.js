@@ -1,7 +1,8 @@
 // Scénarios d'erreur : chacun rejoue un appel réel et renvoie l'échange (requête et réponse brute).
 import { tomorrowWindow, weekRange } from './dates.js'
 
-export const MAX_BURST = 150
+// Volontairement modeste : le plafond de simultanéité par agence dépend du produit, et s'il est plus bas le 429
+// vient de la simultanéité, ce que l'explication du 429 distingue déjà.
 export const BURST_CONCURRENCY = 4
 // Au-dessus de la limite de 4 Mio (4 194 304 octets).
 export const OVERSIZED_BODY_CHARS = 4_700_000
@@ -77,15 +78,23 @@ export async function overlap(api, { siteId, agentId, now = new Date() }) {
 /**
  * 429 déterministe, avec la clé lecture (le quota de lecture est partagé par toutes les clés de
  * l'agence : la rafale bloque aussi les lectures de ses autres intégrations ; le quota d'écriture, indépendant,
- * n'est pas touché). Une première requête lit X-RateLimit-Remaining,
- * puis on envoie Remaining + 1 requêtes (plafond MAX_BURST) par paquets parallèles, en s'arrêtant
- * au premier 429. Sans 429 au plafond, la démo l'indique au lieu de boucler.
+ * n'est pas touché). Une première requête lit X-RateLimit-Limit et X-RateLimit-Remaining,
+ * puis on envoie Remaining + 1 requêtes (Limit + 1 au plus) par paquets parallèles, en s'arrêtant
+ * au premier 429. Sans en-têtes numériques, le scénario est annulé ; sans 429 à la borne, la démo
+ * l'indique au lieu de boucler.
  */
-export async function rateLimit(api, { max = MAX_BURST, concurrency = BURST_CONCURRENCY } = {}) {
+export async function rateLimit(api, { concurrency = BURST_CONCURRENCY } = {}) {
   const probe = await api.get('/me', undefined, { keyLevel: 'read' })
   if (probe.response?.status === 429) return { exchange: probe, note: 'Limite déjà atteinte.' }
+  const limit = Number.parseInt(probe.response?.headers?.['x-ratelimit-limit'], 10)
   const remaining = Number.parseInt(probe.response?.headers?.['x-ratelimit-remaining'], 10)
-  const target = Math.min(Number.isFinite(remaining) ? remaining + 1 : max, max)
+  if (!Number.isFinite(limit) || !Number.isFinite(remaining)) {
+    return {
+      exchange: probe,
+      note: 'En-têtes X-RateLimit-Limit et X-RateLimit-Remaining absents : scénario annulé, aucune rafale envoyée.',
+    }
+  }
+  const target = Math.min(remaining + 1, limit + 1)
   let sent = 1
   let last = probe
   while (sent <= target) {

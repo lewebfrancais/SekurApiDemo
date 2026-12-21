@@ -11,7 +11,6 @@ import {
   payloadTooLarge,
   rateLimit,
   unauthorized,
-  MAX_BURST,
 } from '../api/scenarios.js'
 import {
   api,
@@ -90,7 +89,7 @@ const scenarios = computed(() => [
   {
     key: '429',
     title: '429 - Limite de débit',
-    text: `Teste le quota de lecture (120 GET par minute) : lit X-RateLimit-Remaining, puis envoie Remaining + 1 requêtes GET /me avec la clé lecture (${MAX_BURST} au plus), arrêtées au premier 429. Le quota d'écriture (30 par minute) n'est pas testé : il exigerait de vraies écritures.`,
+    text: "Teste le quota de lecture : lit X-RateLimit-Limit et X-RateLimit-Remaining, puis envoie Remaining + 1 requêtes GET /me avec la clé lecture (Limit + 1 au plus), arrêtées au premier 429. Le quota d'écriture n'est pas testé : il exigerait de vraies écritures.",
     requires: 'stress',
     confirm: `${STRESS_WARNING} Sekur journalise les refus de débit. Continuer ?`,
     run: () => rateLimit(api),
@@ -212,6 +211,31 @@ async function confirmWarnings() {
         </q-card>
       </div>
     </div>
+
+    <q-card flat bordered>
+      <q-card-section>
+        <div class="text-subtitle1">Refus et changements depuis la 1.0.0</div>
+        <ul class="text-caption q-my-sm">
+          <li>
+            Archiver un collaborateur exige la clé suppression : avec la clé écriture, l'API répond
+            403 (<code>requiredAccessLevel</code> vaut <code>read_write_delete</code>).
+          </li>
+          <li>
+            Ajouter une vacation sur un client ou un site archivé ou désactivé répond 422
+            <code>business_rule</code>.
+          </li>
+          <li>
+            Une indisponibilité d'un type sensible a ses champs masqués à <code>null</code> en
+            lecture, et l'écriture répond 403 <code>sensitive_unavailability_type</code> sans
+            l'option « motifs d'absence sensibles ».
+          </li>
+        </ul>
+        <div class="text-caption">
+          Pour les provoquer, utilisez l'Explorateur : la démo ne les déclenche pas pour ne pas
+          modifier de vraies données.
+        </div>
+      </q-card-section>
+    </q-card>
 
     <q-banner v-if="note" class="demo-note" rounded dense>{{ note }}</q-banner>
     <q-btn

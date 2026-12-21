@@ -20,6 +20,7 @@ describe('éléments de démonstration', () => {
     expect(isDemoName('Démo Client 12h30')).toBe(true)
     expect(isDemoName('Intermarché')).toBe(false)
     expect(isDemoName('Mon Démo')).toBe(false)
+    expect(isDemoName('DÉMO - MARTIN')).toBe(true)
   })
 
   it("trouve l'élément visé et son libellé", () => {
@@ -31,6 +32,10 @@ describe('éléments de démonstration', () => {
     expect(entityLabel({ designation: '<p>Démo - Remise</p>' })).toBe('Démo - Remise')
     expect(entityLabel({ firstName: 'Paul', lastName: 'Durand' })).toBe('Paul Durand')
     expect(entityLabel({ title: 'Tournée' })).toBe('Tournée')
+    expect(entityLabel({ firstname: 'Alex', lastname: 'Démo - Martin' })).toBe('Alex Démo - Martin')
+    expect(entityLabel({ firstname: null, lastname: 'DURAND' })).toBe('DURAND')
+    expect(entityLabel({ firstname: 'Alex' })).toBe('Alex')
+    expect(entityLabel({})).toBe('')
   })
 })
 

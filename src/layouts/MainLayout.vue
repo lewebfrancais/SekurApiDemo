@@ -9,11 +9,13 @@ import {
   keyLevel,
   loadConfig,
   loadLookups,
+  loadSpec,
   lookups,
   loadMe,
   me,
   writesEnabled,
 } from '../composables/useDemo.js'
+import { versionNotice } from '../api/version.js'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -48,6 +50,7 @@ const keyOptions = computed(() =>
   })),
 )
 
+const apiVersionNotice = computed(() => versionNotice(config.value?.apiVersion ?? null))
 const ICONS = { read: 'visibility', write: 'edit', delete: 'delete' }
 const title = computed(() => route.meta.title ?? '')
 const subtitle = computed(() => route.meta.subtitle ?? '')
@@ -61,6 +64,7 @@ watch(
 
 onMounted(async () => {
   await loadConfig()
+  loadSpec()
   await loadMe()
   loadLookups()
 })
@@ -165,6 +169,10 @@ watch(keyLevel, async () => {
       <q-banner v-if="writesEnabled" class="demo-warn" dense>
         <template #avatar><q-icon name="warning" /></template>
         Écritures activées : les modifications portent sur les données réelles de votre agence.
+      </q-banner>
+      <q-banner v-if="apiVersionNotice" class="demo-warn" dense>
+        <template #avatar><q-icon name="info" /></template>
+        {{ apiVersionNotice }}
       </q-banner>
       <q-banner v-if="!keyConfigured" class="bg-negative text-white" dense>
         <template #avatar><q-icon name="vpn_key_off" /></template>
